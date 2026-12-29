@@ -18,7 +18,7 @@ export function buzz(kind = 'tap') {
 
 let ctx;
 let noise;
-function audio() {
+export function audio() {
   if (!feel.sound) return null;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;

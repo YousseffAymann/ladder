@@ -129,7 +129,7 @@ export default function HomePage() {
 
         {hasRecap && (
           <Link to={`/recap/${recapYear}`} className="card between" style={{ background: 'var(--ball)', color: '#26300A' }}>
-            <span className="stack tight"><b className="display" style={{ fontSize: '1.5rem' }}>Your {recapYear}</b><span>The whole season in a minute</span></span><Play size={30} fill="currentColor" />
+            <span className="stack tight"><b className="display" style={{ fontSize: '1.5rem' }}>Your {recapYear}</b><span>Every session, set and bagel. Press play.</span></span><Play size={30} fill="currentColor" />
           </Link>
         )}
 

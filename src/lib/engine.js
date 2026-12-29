@@ -237,6 +237,33 @@ export function headline(session, name) {
 }
 
 // --- Season recap ------------------------------------------------------------
+// Who each player was this year. A trait only goes to someone who beat everyone
+// else at it, and no two players share one.
+const TRAITS = [
+  { id: 'reign', name: 'The Squatter', min: 3, of: (s) => s.longestReign, say: () => 'sessions in a row at No. 1' },
+  { id: 'sweep', name: 'The Steamroller', min: 2, of: (s) => s.sweeps, say: () => 'wins without dropping a set' },
+  { id: 'comeback', name: 'The Escape Artist', min: 2, of: (s) => s.comebacks, say: () => 'wins after losing the first set' },
+  { id: 'decider', name: 'The Closer', min: 2, of: (s) => s.decidersWon, say: () => 'deciding sets won' },
+  { id: 'breaker', name: 'The Glacier', min: 2, of: (s) => s.breakersWon, say: () => 'tiebreaks won' },
+  { id: 'bagel', name: 'The Baker', min: 2, of: (s) => s.bagels, say: () => 'sets won 6–0' },
+  { id: 'streak', name: 'The Runaway', min: 3, of: (s) => s.winStreak.best, say: () => 'wins in a row' },
+  { id: 'coup', name: 'The Usurper', min: 2, of: (s) => s.timesTaken, say: () => 'times on the throne' },
+];
+export function recapTraits(stats) {
+  const ids = Object.keys(stats);
+  const claims = [];
+  TRAITS.forEach((t, order) => ids.forEach((id) => {
+    const value = t.of(stats[id]);
+    const rival = Math.max(0, ...ids.filter((x) => x !== id).map((x) => t.of(stats[x])));
+    if (value >= t.min && value > rival) claims.push({ id, order, edge: (value + 1) / (rival + 1), trait: { id: t.id, name: t.name, value, line: t.say() } });
+  }));
+  claims.sort((a, b) => b.edge - a.edge || a.order - b.order);
+  const out = {};
+  for (const c of claims) if (!out[c.id] && !Object.values(out).some((t) => t.id === c.trait.id)) out[c.id] = c.trait;
+  for (const id of ids) out[id] ||= { id: 'iron', name: 'The Regular', value: stats[id].played, line: stats[id].played === 1 ? 'session, turned up' : 'sessions, always turned up' };
+  return out;
+}
+
 export function buildRecap(timeline, year) {
   const sessions = timeline.sessions.filter((s) => new Date(s.date).getFullYear() === year);
   if (!sessions.length) return null;
@@ -248,6 +275,15 @@ export function buildRecap(timeline, year) {
   const margin = (s) => Math.abs(s.sets.reduce((n, x) => n + x.p1Score - x.p2Score, 0));
   const tight = [...sessions].sort((a, b) => margin(a) - margin(b) || games(b) - games(a))[0];
   const mini = { sessions, reigns, ratings: sessions.at(-1).after, playerIds: ids };
+  const start = sessions[0].before;
+  const stats = Object.fromEntries(ids.map((id) => [id, { ...playerStats(mini, id), peak: Math.max(start[id], ...sessions.map((s) => s.after[id])) }]));
+  const tally = new Map();
+  for (const x of sessions.flatMap((s) => s.sets).filter(setWinner)) {
+    const key = [x.p1Score, x.p2Score].sort((a, b) => b - a).join('–');
+    tally.set(key, (tally.get(key) || 0) + 1);
+  }
+  const champion = sessions.at(-1).leader;
+  const favourite = [...tally].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
   return {
     year,
     sessions,
@@ -260,7 +296,14 @@ export function buildRecap(timeline, year) {
     longestReign: [...reigns].sort((a, b) => b.length - a.length)[0] || null,
     biggest: [...sessions].filter((s) => s.winnerId).sort((a, b) => swing(b) - swing(a))[0] || null,
     tightest: tight,
-    stats: Object.fromEntries(ids.map((id) => [id, playerStats(mini, id)])),
-    champion: sessions.at(-1).leader,
+    margin: margin(tight),
+    favourite: favourite ? { score: favourite[0], times: favourite[1] } : null,
+    bagels: ids.reduce((n, id) => n + stats[id].bagels, 0),
+    stats,
+    traits: recapTraits(stats),
+    start,
+    champion,
+    // Includes a No. 1 who sat the whole year out and still wasn't caught.
+    table: [...new Set([...ids, champion].filter(Boolean))].map((id) => ({ id, rating: sessions.at(-1).after[id] })).sort((a, b) => b.rating - a.rating || (b.id === champion) - (a.id === champion)),
   };
 }

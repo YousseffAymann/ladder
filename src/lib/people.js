@@ -37,6 +37,8 @@ export const longDay = (d) => new Date(d).toLocaleDateString('en-GB', { weekday:
 export const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+export const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+
 export function friendlyError(err) {
   const map = {
     'auth/invalid-credential': 'That email and password don’t match. Try again or reset the password.',

@@ -220,14 +220,6 @@ h2, .h2 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 720; letter-spa
 .serving { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #F6FFA0 0 10%, var(--ball) 45%, var(--ball-shade)); display: inline-block; }
 .mid { padding: 10px 16px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
 
-/* Recap */
-.story { position: fixed; inset: 0; z-index: 50; color: #fff; transition: background .5s; }
-.story .inside { max-width: 520px; height: 100%; margin: 0 auto; padding: calc(16px + var(--top)) 22px calc(26px + var(--bottom)); display: flex; flex-direction: column; }
-.story-bars { display: flex; gap: 4px; } .story-bars i { flex: 1; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .32); } .story-bars i.on { background: #fff; }
-.story .big { font-size: clamp(5.5rem, 31vw, 9rem); line-height: .86; }
-.story .body { flex: 1; display: grid; align-content: center; gap: 18px; }
-.columns { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; align-items: end; height: 170px; } .columns div { display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: flex-end; height: 100%; font-size: .75rem; } .columns i { flex: none; width: 100%; background: #fff; border-radius: 5px 5px 0 0; }
-
 .gate { min-height: 100dvh; background: var(--court); color: #fff; display: grid; align-content: center; gap: 26px; padding: calc(28px + var(--top)) 22px calc(28px + var(--bottom)); position: relative; isolation: isolate; overflow: hidden; }
 .gate .court-lines { opacity: .16; }
 .gate > *:not(.court-lines) { width: 100%; max-width: 420px; margin: 0 auto; }

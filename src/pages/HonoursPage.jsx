@@ -1,17 +1,16 @@
-import { createElement, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Croissant, Crown, Flame, Gem, Hourglass, Mountain, Plus, RotateCcw, Snowflake, Swords, Target, Trophy, Wind } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useLeague } from '../data/LeagueContext.jsx';
 import { Avatar, Button, CourtLines, Sheet, Tap } from '../components/ui.jsx';
+import MedalIcon from '../components/MedalIcon.jsx';
 import Cup from '../components/Cup.jsx';
 import { playerMedals } from '../lib/engine.js';
 import { count, day, friendlyError } from '../lib/people.js';
 import { useCourt } from '../lib/useCourt.js';
 
-const ICONS = { opener: Target, reign: Crown, coup: Swords, streak: Flame, bagel: Croissant, sweep: Wind, breaker: Snowflake, comeback: RotateCcw, decider: Hourglass, haul: Gem, summit: Mountain, iron: Trophy };
 const NAMES = ['Gardenia Open', 'Concorand Garros', 'Winter Classic'];
 
-const MedalIcon = ({ id, size = 32 }) => createElement(ICONS[id], { style: { width: size, height: size } });
 
 export default function HonoursPage() {
   const { timeline, byId, players, me, cups, trophies, createCup, cancelCup } = useLeague();
