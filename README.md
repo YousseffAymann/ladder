@@ -1,16 +1,33 @@
-# React + Vite
+# Ladder
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A tennis rivalry tracker. Players send scores, rivals confirm them, and everyone climbs or slides on one ladder. Whoever is No. 1 turns the whole app the color of their court.
 
-Currently, two official plugins are available:
+Live at https://ladder-wheat.vercel.app. Pushing to `main` deploys it.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## How it works
 
-## React Compiler
+- Every rating, reign, streak, record and medal is calculated from confirmed sessions in `src/lib/engine.js`. Nothing is counted twice or stored as a running total the app depends on.
+- A session doesn't count until the opponent confirms it.
+- Reigns are measured in sessions the leader played, not days. A tie never takes No. 1 off anyone.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Points
 
-## Expanding the ESLint configuration
+| Set score | Points |
+| --- | --- |
+| 6-0, 6-1 | 25 |
+| 6-2, 6-3 | 18 |
+| 6-4 | 12 |
+| 7-5, 7-6 | 8 |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Winning more sets than your rival adds 10. A cup is worth a flat 50. The loser drops what the winner gains.
+
+## Working on it
+
+```
+npm install
+npm run dev
+npm test
+npm run lint
+```
+
+`src/lib` holds rules and helpers, `src/data` talks to Firebase, `src/pages` and `src/components` are the screens.

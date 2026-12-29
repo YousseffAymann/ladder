@@ -1,122 +1,36 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import GlowEffect from '../components/GlowEffect.jsx';
-import { useAuth } from '../contexts/AuthContext.jsx';
+import { Navigate } from 'react-router-dom';
+import { useAuth } from '../data/AuthContext.jsx';
+import { Button, CourtLines, Mark } from '../components/ui.jsx';
+import { friendlyError } from '../lib/people.js';
 
 export default function LoginPage() {
-  const { signIn, signUp } = useAuth();
-  const navigate = useNavigate();
-  const [isSignUp, setIsSignUp] = useState(false);
-  
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [username, setUsername] = useState('');
-  const [error, setError] = useState('');
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    try {
-      if (isSignUp) {
-        await signUp(email, password, displayName, username);
-      } else {
-        await signIn(email, password);
-      }
-      navigate('/');
-    } catch (err) {
-      setError(err.message);
-    }
+  const { user, signIn, signUp, resetPassword } = useAuth();
+  const [joining, setJoining] = useState(false);
+  const [f, setF] = useState({ email: '', password: '', name: '', username: '' });
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(null);
+  if (user) return <Navigate to="/" replace />;
+  const bind = (key) => ({ value: f[key], onChange: (e) => setF((v) => ({ ...v, [key]: e.target.value })), required: true });
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setStatus(null);
+    try { if (joining) await signUp(f.email, f.password, f.name, f.username); else await signIn(f.email, f.password); } catch (err) { setStatus({ bad: true, text: friendlyError(err) }); setBusy(false); }
   };
-
+  const reset = async () => {
+    if (!f.email) { setStatus({ bad: true, text: 'Type your email first, then tap this again.' }); return; }
+    try { await resetPassword(f.email); setStatus({ text: 'Check your email for a link to set a new password.' }); } catch (err) { setStatus({ bad: true, text: friendlyError(err) }); }
+  };
   return (
-    <div className="page center" style={{ minHeight: '100dvh', position: 'relative' }}>
-      <GlowEffect />
-      
-      <motion.div 
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
-        className="stack-xl" 
-        style={{ width: '100%', maxWidth: 400, position: 'relative', zIndex: 1 }}
-      >
-        <div className="text-center stack-sm">
-          <motion.div 
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: "spring", delay: 0.2 }}
-            style={{ width: 80, height: 80, margin: '0 auto', background: 'var(--bg-elevated)', borderRadius: '22px', border: '2px solid var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 30px var(--gold-glow)' }}
-          >
-            <img src="/favicon.svg" alt="Ladder" style={{ width: '100%', height: '100%', borderRadius: '20px' }} />
-          </motion.div>
-          <h1 className="text-3xl font-black tracking-tight" style={{ marginTop: 16, letterSpacing: '0.05em' }}>LADDER</h1>
-          <p className="text-secondary tracking-widest uppercase text-xs font-bold">Private Club</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="card-glass stack-lg" style={{ padding: 32 }}>
-          {error && <div className="badge badge-red" style={{ textAlign: 'center' }}>{error}</div>}
-          
-          {isSignUp && (
-            <>
-              <div className="stack-xs">
-                <label className="input-label">Full Name</label>
-                <input 
-                  type="text" 
-                  className="input" 
-                  placeholder="Alexander Volkov"
-                  value={displayName}
-                  onChange={e => setDisplayName(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="stack-xs">
-                <label className="input-label">Username</label>
-                <input 
-                  type="text" 
-                  className="input" 
-                  placeholder="alexv"
-                  value={username}
-                  onChange={e => setUsername(e.target.value)}
-                  required
-                />
-              </div>
-            </>
-          )}
-
-          <div className="stack-xs">
-            <label className="input-label">Email</label>
-            <input 
-              type="email" 
-              className="input" 
-              placeholder="member@ladder.club"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              required
-            />
-          </div>
-          
-          <div className="stack-xs">
-            <label className="input-label">Password</label>
-            <input 
-              type="password" 
-              className="input" 
-              placeholder="••••••••"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              required
-            />
-          </div>
-
-          <button type="submit" className="btn btn-primary btn-full" style={{ marginTop: 8 }}>
-            {isSignUp ? 'Create Account' : 'Enter'}
-          </button>
-
-          <button type="button" className="btn btn-ghost btn-full" onClick={() => setIsSignUp(!isSignUp)}>
-            {isSignUp ? 'Already have an account? Sign in' : 'Request membership'}
-          </button>
-        </form>
-      </motion.div>
-    </div>
+    <main className="gate"><CourtLines />
+      <div><Mark style={{ width: 64, height: 64 }} /><h1 className="display">Ladder</h1><p style={{ fontSize: '1.125rem', marginTop: 8 }}>There’s only one No. 1.</p></div>
+      <form className="card stack" onSubmit={submit}>
+        {status && <p className={`notice ${status.bad ? 'error' : ''}`} role="alert">{status.text}</p>}
+        {joining && <><label className="field">Name<input autoComplete="name" maxLength={40} {...bind('name')} /></label><label className="field">Username<input autoCapitalize="none" autoComplete="username" maxLength={24} {...bind('username')} /></label></>}
+        <label className="field">Email<input type="email" autoComplete="email" {...bind('email')} /></label>
+        <label className="field">Password<input type="password" minLength={6} autoComplete={joining ? 'new-password' : 'current-password'} {...bind('password')} /></label>
+        <Button type="submit" full disabled={busy}>{busy ? 'One moment' : joining ? 'Ask to join' : 'Sign in'}</Button>
+        <div className="between" style={{ flexWrap: 'wrap', gap: 0 }}><Button look="plain slim" onClick={() => { setJoining(!joining); setStatus(null); }}>{joining ? 'I have an account' : 'Join the ladder'}</Button>{!joining && <Button look="plain slim" onClick={reset}>Forgot password</Button>}</div>
+      </form>
+    </main>
   );
 }
