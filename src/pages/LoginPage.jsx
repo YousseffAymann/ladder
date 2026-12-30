@@ -27,7 +27,7 @@ export default function LoginPage() {
         {status && <p className={`notice ${status.bad ? 'error' : ''}`} role="alert">{status.text}</p>}
         {joining && <><label className="field">Name<input autoComplete="name" maxLength={40} {...bind('name')} /></label><label className="field">Username<input autoCapitalize="none" autoComplete="username" maxLength={24} {...bind('username')} /></label></>}
         <label className="field">Email<input type="email" autoComplete="email" {...bind('email')} /></label>
-        <label className="field">Password<input type="password" minLength={6} autoComplete={joining ? 'new-password' : 'current-password'} {...bind('password')} /></label>
+        <label className="field">Password<input type="password" minLength={joining ? 8 : 6} autoComplete={joining ? 'new-password' : 'current-password'} {...bind('password')} /></label>
         <Button type="submit" full disabled={busy}>{busy ? 'One moment' : joining ? 'Ask to join' : 'Sign in'}</Button>
         <div className="between" style={{ flexWrap: 'wrap', gap: 0 }}><Button look="plain slim" onClick={() => { setJoining(!joining); setStatus(null); }}>{joining ? 'I have an account' : 'Join the ladder'}</Button>{!joining && <Button look="plain slim" onClick={reset}>Forgot password</Button>}</div>
       </form>

@@ -1,63 +1,139 @@
 rules_version = '2';
 
+// Nothing is reachable unless a rule below allows it.
+// Confirmed sessions can never be edited or deleted from the app, not even by an admin,
+// and nobody can hand out admin rights: that takes access to the Firebase project itself.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-    function approved() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().status == 'approved'; }
-    function admin() { return approved() && profile().isAdmin == true; }
-    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function uid() { return request.auth.uid; }
+    function user(id) { return get(/databases/$(database)/documents/users/$(id)).data; }
+    function approved() { return signedIn() && exists(/databases/$(database)/documents/users/$(uid())) && user(uid()).status == 'approved'; }
+    function admin() { return approved() && user(uid()).isAdmin == true; }
+    function next() { return request.resource.data; }
+    function changed() { return next().diff(resource.data).affectedKeys(); }
+    function text(v, max) { return v is string && v.size() <= max; }
+    function now(key) { return next()[key] == request.time; }
 
     match /users/{id} {
-      allow read: if approved() || (signedIn() && request.auth.uid == id);
-      allow create: if signedIn() && request.auth.uid == id
-        && request.resource.data.status == 'pending' && request.resource.data.isAdmin == false;
-      allow update: if admin()
-        || (approved() && request.auth.uid == id
-          && !changed().hasAny(['isAdmin', 'createdAt', 'isTestAccount'])
-          && (!changed().hasAny(['status']) || request.resource.data.status == 'left'));
-      allow delete: if false;
+      function photo(v) { return v is string && v.size() <= 200000 && (v == '' || v.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')); }
+      function namesOk() {
+        return text(next().displayName, 40) && next().displayName.size() > 0
+          && text(next().username, 24) && next().username.size() > 0
+          && text(next().initials, 12) && text(next().email, 200);
+      }
+      allow read: if approved() || (signedIn() && uid() == id);
+      allow create: if signedIn() && uid() == id
+        && next().keys().hasOnly(['email', 'displayName', 'username', 'initials', 'createdAt', 'leagues', 'status', 'isAdmin'])
+        && next().status == 'pending' && next().isAdmin == false && next().leagues == [] && now('createdAt')
+        && namesOk() && next().email.lower() == request.auth.token.email.lower();
+      // Your own profile.
+      allow update: if approved() && uid() == id
+        && changed().hasOnly(['displayName', 'username', 'email', 'initials', 'profileImage', 'surface', 'status'])
+        && (!changed().hasAny(['displayName', 'username', 'email', 'initials']) || namesOk())
+        && (!changed().hasAny(['profileImage']) || photo(next().profileImage))
+        && (!changed().hasAny(['surface']) || next().surface in ['hard', 'clay', 'grass', 'indoor', 'lagoon'])
+        && (!changed().hasAny(['status']) || next().status == 'left');
+      // Letting people in and out. Other admins are off limits.
+      allow update: if admin() && resource.data.isAdmin != true
+        && changed().hasOnly(['status', 'showOnLeaderboard'])
+        && next().status in ['approved', 'rejected', 'banned', 'left', 'pending']
+        && (!changed().hasAny(['showOnLeaderboard']) || next().showOnLeaderboard is bool);
     }
 
     match /matches/{id} {
+      function games(v) { return v is int && v >= 0 && v <= 7; }
+      function setOk(sets, i) {
+        return sets.size() <= i || (sets[i].keys().hasOnly(['p1Score', 'p2Score', 'completed'])
+          && games(sets[i].p1Score) && games(sets[i].p2Score) && sets[i].completed is bool);
+      }
+      function setsOk(s) {
+        return s is list && s.size() >= 1 && s.size() <= 10
+          && setOk(s, 0) && setOk(s, 1) && setOk(s, 2) && setOk(s, 3) && setOk(s, 4)
+          && setOk(s, 5) && setOk(s, 6) && setOk(s, 7) && setOk(s, 8) && setOk(s, 9);
+      }
+      function pointsOk(p, a, b) {
+        return p.keys().hasOnly([a, b]) && p[a] is int && p[b] is int && p[a] + p[b] == 0 && p[a] >= -260 && p[a] <= 260;
+      }
+      function cupOk(cup, a, b) {
+        return cup == null || (cup is string
+          && get(/databases/$(database)/documents/tournaments/$(cup)).data.status == 'active'
+          && get(/databases/$(database)/documents/tournaments/$(cup)).data.players.hasAll([a, b]));
+      }
+      function answered() {
+        return changed().hasOnly(['status', 'verified', 'confirmedAt'])
+          && ((next().status == 'confirmed' && next().verified == true && now('confirmedAt'))
+            || (next().status == 'disputed' && next().verified == false));
+      }
       allow read: if approved();
-      allow create: if approved() && request.resource.data.player1Id == request.auth.uid
-        && request.resource.data.player2Id != request.auth.uid
-        && request.resource.data.status == 'pending_verification';
-      allow update: if admin()
-        || (approved() && resource.data.player2Id == request.auth.uid
-          && resource.data.status == 'pending_verification'
-          && request.resource.data.status in ['confirmed', 'disputed']
-          && changed().hasOnly(['status', 'verified', 'confirmedAt']))
-        || (approved() && changed().hasOnly(['reactions'])
-          && request.resource.data.reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid]));
-      allow delete: if admin()
-        || (approved() && resource.data.player1Id == request.auth.uid && resource.data.status != 'confirmed');
+      allow create: if approved()
+        && next().keys().hasOnly(['leagueId', 'player1Id', 'player2Id', 'sets', 'sessionWinner', 'verified', 'ratingChanges', 'tournamentId', 'note', 'date', 'submittedAt', 'status'])
+        && next().leagueId == 'global-league' && next().status == 'pending_verification' && next().verified == false
+        && next().player1Id == uid() && next().player2Id != uid() && user(next().player2Id).status == 'approved'
+        && (next().sessionWinner == null || next().sessionWinner in [next().player1Id, next().player2Id])
+        && setsOk(next().sets) && pointsOk(next().ratingChanges, next().player1Id, next().player2Id)
+        && cupOk(next().tournamentId, next().player1Id, next().player2Id)
+        && text(next().note, 140) && now('submittedAt')
+        && next().date is timestamp && next().date < request.time + duration.value(1, 'd');
+      // Only the other player can confirm or dispute. An admin can settle a dispute.
+      allow update: if approved() && resource.data.player2Id == uid() && resource.data.status == 'pending_verification' && answered();
+      allow update: if admin() && resource.data.status in ['pending_verification', 'disputed'] && answered();
+      allow update: if approved() && changed().hasOnly(['reactions'])
+        && next().reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([uid()])
+        && text(next().reactions[uid()], 16);
+      allow delete: if resource.data.status != 'confirmed' && (admin() || (approved() && resource.data.player1Id == uid()));
     }
 
     match /notifications/{id} {
-      allow read: if admin() || (approved() && resource.data.userId == request.auth.uid);
-      allow create: if approved() && request.resource.data.fromUserId == request.auth.uid;
-      allow update: if admin() || (approved() && resource.data.userId == request.auth.uid && changed().hasOnly(['status']));
-      allow delete: if admin();
+      allow read: if admin() || (approved() && resource.data.userId == uid());
+      // Only alongside a real score you just sent to that person.
+      allow create: if approved()
+        && next().keys().hasOnly(['type', 'userId', 'fromUserId', 'matchId', 'message', 'status', 'createdAt'])
+        && next().type == 'match_verification' && next().status == 'pending' && next().fromUserId == uid()
+        && text(next().message, 300) && now('createdAt')
+        && id == 'n-' + next().matchId
+        && getAfter(/databases/$(database)/documents/matches/$(next().matchId)).data.player1Id == uid()
+        && getAfter(/databases/$(database)/documents/matches/$(next().matchId)).data.player2Id == next().userId;
+      allow update: if changed().hasOnly(['status']) && next().status in ['confirmed', 'disputed']
+        && (admin() || (approved() && resource.data.userId == uid()));
     }
 
+    // A stored copy of the table. The app works everything out from the sessions.
     match /leagues/{id} {
       allow read: if approved();
-      allow update: if approved() && changed().hasOnly(['members']);
+      allow update: if approved() && changed().hasOnly(['members'])
+        && next().members.diff(resource.data.members).removedKeys().size() == 0
+        && next().members.diff(resource.data.members).affectedKeys().size() <= 2;
     }
 
     match /tournaments/{id} {
+      function decider() { return getAfter(/databases/$(database)/documents/matches/$(next().matchId)).data; }
       allow read: if approved();
-      allow create: if approved() && request.auth.uid in request.resource.data.players && request.resource.data.status == 'active';
-      allow update: if admin() || (approved() && request.auth.uid in resource.data.players && resource.data.status == 'active');
-      allow delete: if admin() || (approved() && request.auth.uid in resource.data.players && resource.data.status == 'active');
+      allow create: if approved()
+        && next().keys().hasOnly(['leagueId', 'name', 'format', 'status', 'players', 'sets', 'winner', 'ratingChange', 'createdBy', 'createdAt', 'completedAt'])
+        && next().leagueId == 'global-league' && next().status == 'active' && next().winner == null && next().completedAt == null
+        && next().sets == [] && next().ratingChange == 50 && next().format in ['bo3', 'bo5']
+        && text(next().name, 40) && next().name.size() > 0 && next().createdBy == uid() && now('createdAt')
+        && next().players is list && next().players.size() == 2 && next().players[0] == uid() && next().players[1] != uid()
+        && user(next().players[1]).status == 'approved';
+      // A cup is only won through a confirmed session between its two players.
+      allow update: if (admin() || (approved() && uid() in resource.data.players)) && resource.data.status == 'active'
+        && changed().hasOnly(['status', 'winner', 'sets', 'completedAt', 'matchId'])
+        && next().status == 'completed' && next().winner in resource.data.players && now('completedAt')
+        && decider().status == 'confirmed' && decider().tournamentId == id
+        && decider().sessionWinner == next().winner && decider().sets == next().sets;
+      allow delete: if resource.data.status == 'active' && (admin() || (approved() && uid() in resource.data.players));
     }
 
     match /trophies/{id} {
+      function cup() { return getAfter(/databases/$(database)/documents/tournaments/$(next().tournamentId)).data; }
       allow read: if approved();
-      allow create: if approved();
-      allow delete: if admin();
+      allow create: if approved()
+        && next().keys().hasOnly(['userId', 'leagueId', 'tournamentId', 'tournamentName', 'dateWon', 'opponent', 'finalScore'])
+        && next().leagueId == 'global-league' && id == 't-' + next().tournamentId && now('dateWon')
+        && cup().status == 'completed' && cup().winner == next().userId && cup().name == next().tournamentName
+        && (uid() in cup().players || admin())
+        && text(next().opponent, 60) && text(next().finalScore, 120);
     }
 
     match /stats/{id} {

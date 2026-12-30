@@ -70,7 +70,7 @@ export default function ProfilePage() {
           <label className="field">Name<input value={name} maxLength={40} autoComplete="name" onChange={(e) => setName(e.target.value)} /></label>
           <label className="field">Username<input value={username} maxLength={24} autoCapitalize="none" autoComplete="username" onChange={(e) => setUsername(e.target.value)} /></label>
           <label className="field">Email<input type="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="field">New password<input type="password" value={password} minLength={6} autoComplete="new-password" placeholder="Leave empty to keep yours" onChange={(e) => setPassword(e.target.value)} /></label>
+          <label className="field">New password<input type="password" value={password} minLength={8} autoComplete="new-password" placeholder="Leave empty to keep yours" onChange={(e) => setPassword(e.target.value)} /></label>
           <Button type="submit" full disabled={busy}>{busy ? 'Saving' : 'Save changes'}</Button></form></section>
         <section><Button look="quiet" full onClick={signOut} style={{ background: 'var(--card)' }}><LogOut />Sign out</Button>{!user.isAdmin && <Button look="danger" full onClick={() => setLeaving(true)}>Leave the ladder</Button>}</section>
       </div>

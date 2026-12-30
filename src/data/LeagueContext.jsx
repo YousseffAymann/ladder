@@ -11,6 +11,7 @@ import { withSurfaces } from '../lib/people.js';
 
 const LeagueContext = createContext(null);
 const LEAGUE_ID = 'global-league';
+const MAX_SETS = 10; // firestore.rules checks each set up to this many
 const asDate = (v) => (v?.toDate ? v.toDate() : v ? new Date(v) : new Date());
 const list = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
@@ -47,7 +48,7 @@ export function LeagueProvider({ children }) {
     const matches = (data.matches || []).map((m) => ({ ...m, date: asDate(m.date) }));
     const played = new Set(matches.filter((m) => m.status === 'confirmed').flatMap((m) => [m.player1Id, m.player2Id]));
     // Someone who leaves keeps their place in the history they are part of.
-    const everyone = withSurfaces(users.filter((u) => !u.isAdmin && !u.isTestAccount && (u.status === 'approved' || played.has(u.id))));
+    const everyone = withSurfaces(users.filter((u) => (!u.isAdmin || played.has(u.id)) && !u.isTestAccount && (u.status === 'approved' || played.has(u.id))));
     const players = everyone.filter((u) => u.status === 'approved' && u.showOnLeaderboard !== false);
     const byId = Object.fromEntries(everyone.map((p) => [p.id, p]));
     const timeline = buildTimeline(matches, everyone.map((p) => p.id));
@@ -60,6 +61,7 @@ export function LeagueProvider({ children }) {
 
     const submitSession = async ({ opponentId, sets, date, tournamentId = null, note = '' }) => {
       requireSignal();
+      if (sets.length > MAX_SETS) throw new Error(`One session can hold ${MAX_SETS} sets. Send the rest as a second session.`);
       const result = scoreSession(sets, !!tournamentId);
       const matchId = `m-${Date.now()}`;
       const batch = writeBatch(db);
@@ -122,7 +124,7 @@ export function LeagueProvider({ children }) {
 
         if (cup?.exists() && cup.data().status === 'active' && m.sessionWinner) {
           const loser = m.sessionWinner === m.player1Id ? m.player2Id : m.player1Id;
-          tx.update(cupRef, { status: 'completed', winner: m.sessionWinner, sets: m.sets, completedAt: serverTimestamp() });
+          tx.update(cupRef, { status: 'completed', winner: m.sessionWinner, sets: m.sets, matchId, completedAt: serverTimestamp() });
           tx.set(doc(db, 'trophies', `t-${m.tournamentId}`), {
             userId: m.sessionWinner,
             leagueId: LEAGUE_ID,
