@@ -8,6 +8,7 @@ import { useAuth } from './AuthContext.jsx';
 import { buildTimeline, playerStats } from '../lib/engine.js';
 import { formatSets, scoreSession } from '../lib/score.js';
 import { withSurfaces } from '../lib/people.js';
+import { keepSaved, loadSaved } from './saved.js';
 
 const LeagueContext = createContext(null);
 const LEAGUE_ID = 'global-league';
@@ -23,23 +24,43 @@ export function LeagueProvider({ children }) {
   const { user } = useAuth();
   const uid = user?.status === 'approved' ? user.id : null;
   const isAdmin = !!user?.isAdmin;
-  const [raw, setRaw] = useState({ uid: null });
+  const [raw, setRaw] = useState(() => loadSaved() || { uid: null });
+  const [live, setLive] = useState(false);
 
   useEffect(() => {
     if (!uid) return undefined;
-    const put = (key) => (snap) => setRaw((r) => ({ ...(r.uid === uid ? r : { uid }), [key]: list(snap) }));
+    const heard = {};
+    let timer;
+    const keep = () => {
+      const all = Object.values(heard);
+      if (all.length === 4 && all.every((h) => h.settled)) keepSaved({ uid, ...Object.fromEntries(Object.entries(heard).map(([k, h]) => [k, h.rows])) });
+    };
+    const put = (key, least = 1) => (snap) => {
+      const { fromCache, hasPendingWrites } = snap.metadata;
+      if (key === 'matches') setLive(!fromCache);
+      // On a weak signal the phone's own copy answers first and can have people or
+      // scores missing. Too little to be the whole ladder: wait for the real answer.
+      if (fromCache && !heard[key] && snap.size < least) return;
+      const news = !heard[key] || snap.docChanges().length > 0;
+      const rows = news ? list(snap) : heard[key].rows;
+      heard[key] = { rows, settled: !hasPendingWrites };
+      clearTimeout(timer);
+      timer = setTimeout(keep, 500);
+      if (news) setRaw((r) => ({ ...(r.uid === uid ? r : { uid }), [key]: rows }));
+    };
     const fail = (key) => (err) => {
       console.error(key, err);
       setRaw((r) => ({ ...(r.uid === uid ? r : { uid }), error: err }));
     };
     const inLeague = (name) => query(collection(db, name), where('leagueId', '==', LEAGUE_ID));
+    const watch = { includeMetadataChanges: true };
     const stops = [
-      onSnapshot(collection(db, 'users'), put('users'), fail('users')),
-      onSnapshot(inLeague('matches'), put('matches'), fail('matches')),
-      onSnapshot(inLeague('tournaments'), put('cups'), fail('cups')),
-      onSnapshot(inLeague('trophies'), put('trophies'), fail('trophies')),
+      onSnapshot(collection(db, 'users'), watch, put('users', 2), fail('users')),
+      onSnapshot(inLeague('matches'), watch, put('matches'), fail('matches')),
+      onSnapshot(inLeague('tournaments'), watch, put('cups'), fail('cups')),
+      onSnapshot(inLeague('trophies'), watch, put('trophies'), fail('trophies')),
     ];
-    return () => stops.forEach((stop) => stop());
+    return () => { clearTimeout(timer); setLive(false); stops.forEach((stop) => stop()); };
   }, [uid]);
 
   const value = useMemo(() => {
@@ -141,6 +162,7 @@ export function LeagueProvider({ children }) {
     return {
       ready: !!uid && !!data.users && !!data.matches,
       error: data.error,
+      live,
       users, everyone, players, byId, timeline, stats, ranked, waiting, disputed, cups,
       trophies: (data.trophies || []).map((t) => ({ ...t, dateWon: asDate(t.dateWon) })).sort((a, b) => b.dateWon - a.dateWon),
       me: byId[uid] || null,
@@ -159,7 +181,7 @@ export function LeagueProvider({ children }) {
         await updateDoc(doc(db, 'leagues', LEAGUE_ID), { [`members.${id}`]: { rating: timeline.ratings[id] ?? 1000, lastChange: 0, rank: 0 } });
       },
     };
-  }, [raw, uid, isAdmin, user]);
+  }, [raw, live, uid, isAdmin, user]);
 
   return <LeagueContext.Provider value={value}>{children}</LeagueContext.Provider>;
 }

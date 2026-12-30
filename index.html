@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="up">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -11,9 +11,133 @@
     <meta name="description" content="Keep score of your tennis rivalry. Climb the ladder, hold No. 1." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- What an iPhone shows before the page exists: the first frame of the opening below. -->
+    <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/launch/640x1136.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/launch/750x1334.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/launch/828x1792.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1125x2436.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1170x2532.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1179x2556.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1206x2622.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1242x2208.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1242x2688.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1260x2736.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1284x2778.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1290x2796.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/launch/1320x2868.png" />
     <title>Ladder</title>
+    <!-- Runs before anything is drawn or downloaded. vercel.json allows it by its hash: tests/opening.test.mjs checks they match. -->
+    <script>
+      (function () {
+        var html = document.documentElement, dead = false;
+        var get = function (box, key) { try { return JSON.parse(window[box].getItem(key)); } catch (e) { return null; } };
+        var set = function (key, value) { try { sessionStorage.setItem(key, value); } catch (e) { /* private mode */ } };
+        var court = get('localStorage', 'ladder.court');
+        if (court) {
+          html.style.setProperty('--court', court[0]);
+          html.style.setProperty('--deep', court[1]);
+          document.querySelector('meta[name="theme-color"]').content = court[0];
+        }
+        if (get('sessionStorage', 'ladder.opened')) html.classList.add('again');
+        var say = function () {
+          var line = document.getElementById('splash-say');
+          var off = navigator.onLine === false;
+          html.classList.toggle('stuck', off || dead);
+          if (line) line.textContent = off ? 'You’re offline. Ladder opens when your signal is back.' : dead ? 'That didn’t load. Trying again.' : 'Slow signal. Still loading.';
+        };
+        var again = function () { if (navigator.onLine !== false) location.reload(); };
+        // A file the app needs never arrived: wait a little longer each time, then start over.
+        window.addEventListener('error', function (e) {
+          var file = e.target && e.target.tagName;
+          if (dead || !html.classList.contains('up') || !(file === 'SCRIPT' || (file === 'LINK' && e.target.rel === 'stylesheet'))) return;
+          dead = true;
+          html.classList.add('dead');
+          var tries = get('sessionStorage', 'ladder.tries') || 0;
+          set('ladder.tries', tries + 1);
+          say();
+          setTimeout(again, Math.min(30000, 2500 * Math.pow(2, tries)));
+        }, true);
+        window.addEventListener('online', function () { say(); if (dead) again(); });
+        window.addEventListener('offline', say);
+        document.addEventListener('DOMContentLoaded', say);
+        document.addEventListener('click', function (e) { if (e.target.id === 'splash-retry') location.reload(); });
+      })();
+    </script>
+    <!-- The opening. It only moves transforms and opacity, so it stays smooth while the app loads behind it. -->
+    <style>
+      html { background: var(--court, #2459C9); }
+      body { margin: 0; }
+      .tball { position: relative; display: block; width: var(--d, 70px); height: var(--d, 70px); border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 34% 26%, #F6FFA0 0 8%, #DDF247 36%, #BFD42B 72%, #A9BE1E); }
+      .tball i { position: absolute; inset: 0; }
+      .tball i::before, .tball i::after { content: ''; position: absolute; box-sizing: border-box; top: -3%; width: 106%; height: 106%; border-radius: 50%; border: calc(var(--d, 70px) * .043) solid rgb(255 255 255 / .85); }
+      .tball i::before { left: -74%; } .tball i::after { right: -74%; }
+      #splash { --w: min(100vw - 40px, 400px); --u: calc(var(--w) / 360); position: fixed; inset: 0; z-index: 100; overflow: hidden; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+      #splash[hidden] { display: none; }
+      .leaving #splash { pointer-events: none; }
+      #splash .back { position: absolute; inset: 0; background: radial-gradient(90% 55% at 50% 36%, rgb(255 255 255 / .16), transparent 70%), linear-gradient(transparent 55%, var(--deep, #183F96) 130%), var(--court, #2459C9); }
+      #splash .back svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .22; }
+      #splash .rig, #splash .fly { position: absolute; left: calc(50% - var(--w) / 2); top: calc(50% - var(--u) * 150); width: var(--w); height: calc(var(--u) * 330); }
+      #splash .rig, #splash .fly { transform-origin: 0 0; }
+      #splash .rig svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+      #splash .rig b { position: absolute; left: 50%; top: calc(var(--u) * (30 + var(--i) * 33.5)); width: calc(var(--u) * (76 + var(--i) * 2.625)); height: calc(var(--u) * 9); margin-left: calc(var(--u) * (-38 - var(--i) * 1.3125)); border-radius: 4px; background: #DDF247; box-shadow: 0 0 16px 2px rgb(221 242 71 / .75); opacity: 0; }
+      #splash .drop { position: absolute; left: calc(50% - 35px); top: -70px; width: 70px; height: 70px; will-change: transform; }
+      #splash .squash { transform-origin: 50% 100%; }
+      #splash .note { position: absolute; left: 24px; right: 24px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); display: grid; justify-items: center; gap: 6px; min-height: 84px; align-content: start; text-align: center; font: 550 1rem/1.4 'Archivo Variable', system-ui, sans-serif; }
+      #splash p { margin: 0; max-width: 30ch; }
+      #splash button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 13px; background: rgb(255 255 255 / .18); color: #fff; font: inherit; font-weight: 700; cursor: pointer; visibility: hidden; }
+
+      /* Four hops up the ladder, then it bounces on the top rung for as long as it has to. */
+      #splash .drop { animation: climb 1s both, hop .8s 1s infinite; }
+      #splash .squash { animation: land .25s 4 both, dip .8s 1s infinite; }
+      #splash .tball i { animation: spin 1.6s linear infinite; }
+      #splash .rig b { animation: glow .55s calc((8 - var(--i)) * .118s) both, wave .8s calc(1s + var(--i) * .05s) infinite; }
+      #splash p { animation: show .4s 6s both; } .stuck #splash p { animation-delay: 1.2s; }
+      #splash button { animation: show .4s 14s both; } .stuck #splash button { animation-delay: 1.6s; }
+      .again #splash .drop { animation: hop .8s infinite; } .again #splash .squash { animation: dip .8s infinite; } .again #splash .rig b { animation: wave .8s calc(var(--i) * .05s) infinite; }
+      @keyframes climb {
+        0% { transform: translateY(calc(var(--u) * 334)); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+        15% { transform: translateY(calc(var(--u) * 172)); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
+        25% { transform: translateY(calc(var(--u) * 231)); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+        40% { transform: translateY(calc(var(--u) * 108)); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
+        50% { transform: translateY(calc(var(--u) * 164)); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+        65% { transform: translateY(calc(var(--u) * 41)); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
+        75% { transform: translateY(calc(var(--u) * 97)); animation-timing-function: cubic-bezier(.2,.7,.4,1); }
+        90% { transform: translateY(calc(var(--u) * -34)); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
+        100% { transform: translateY(calc(var(--u) * 30)); }
+      }
+      @keyframes hop { 0%, 100% { transform: translateY(calc(var(--u) * 30)); animation-timing-function: cubic-bezier(.2,.65,.35,1); } 50% { transform: translateY(calc(var(--u) * -40)); animation-timing-function: cubic-bezier(.65,0,.8,.35); } }
+      @keyframes land { 0% { transform: scale(1.14, .84); } 22% { transform: scale(.95, 1.06); } 55%, 90% { transform: none; } 100% { transform: scale(1.14, .84); } }
+      @keyframes dip { 0%, 100% { transform: scale(1.12, .86); } 14% { transform: scale(.95, 1.06); } 45%, 92% { transform: none; } }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @keyframes glow { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+      @keyframes wave { 0% { opacity: calc(.95 - var(--i) * .085); } 60%, 100% { opacity: 0; } }
+      @keyframes show { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+      @media (prefers-reduced-motion: reduce) {
+        #splash .squash, #splash .tball i, #splash .rig b { animation: none !important; }
+        #splash .drop { animation: none !important; transform: translateY(calc(var(--u) * 30)); }
+        #splash p { animation: show 1ms 6s both !important; } #splash button { animation: show 1ms 14s both !important; }
+        .stuck #splash p, .stuck #splash button { animation-delay: 1.2s !important; }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash">
+      <div class="back"><svg viewBox="0 0 390 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3.5"><path d="M-70 600 96 120h198l166 480M-10 600 122 120M400 600 268 120M57 330h276M195 330v-210" /><path d="M20 120h350" stroke-width="6" /></g></svg></div>
+      <div class="rig" aria-hidden="true">
+        <svg viewBox="0 0 360 330">
+          <defs>
+            <linearGradient id="s-rail" x1="0" x2="1"><stop offset="0" stop-color="#fff" /><stop offset=".55" stop-color="#E3E9F1" /><stop offset="1" stop-color="#9FACBD" /></linearGradient>
+            <linearGradient id="s-rung" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#AAB6C6" /></linearGradient>
+          </defs>
+          <path d="M128 326 245 326 330 340 200 344Z" opacity=".2" />
+          <g fill="url(#s-rung)"><rect x="142" y="30" width="76" height="9" rx="4" /><rect x="140.7" y="63.5" width="78.6" height="9" rx="4" /><rect x="139.4" y="97" width="81.2" height="9" rx="4" /><rect x="138.1" y="130.500" width="83.800" height="9" rx="4" /><rect x="136.750" y="164" width="86.500" height="9" rx="4" /><rect x="135.400" y="197.500" width="89.200" height="9" rx="4" /><rect x="134.100" y="231" width="91.800" height="9" rx="4" /><rect x="132.800" y="264.500" width="94.400" height="9" rx="4" /><rect x="131.500" y="298" width="97" height="9" rx="4" /></g>
+          <path d="M134.500 4h11L134 328h-14ZM214.500 4h11L240 328h-14Z" fill="url(#s-rail)" />
+        </svg>
+        <b style="--i:0"></b><b style="--i:1"></b><b style="--i:2"></b><b style="--i:3"></b><b style="--i:4"></b><b style="--i:5"></b><b style="--i:6"></b><b style="--i:7"></b><b style="--i:8"></b>
+      </div>
+      <div class="fly" aria-hidden="true"><div class="drop"><div class="squash"><span class="tball"><i></i></span></div></div></div>
+      <div class="note"><p id="splash-say" role="status">Slow signal. Still loading.</p><button type="button" id="splash-retry">Try again</button></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion, useSpring, useTransform } from 'framer-motion';
-import { Avatar } from './ui.jsx';
+import { Avatar, Rungs } from './ui.jsx';
+import { useOpened } from '../lib/opening.js';
 import { buzz, play } from '../lib/feel.js';
 
 const TOP = 11;
@@ -38,19 +39,11 @@ export function LadderView({ climbers, ratings, leader, reach }) {
     }
     return out;
   }, [climbers, ratings, reach]);
-  const rungs = Array.from({ length: 9 }, (_, i) => i);
+  const opened = useOpened();
   return (
     <div className={`ladder ${climbers.length > 2 ? 'crowd' : ''}`} role="img" aria-label={climbers.map((p) => `${p.name} ${ratings[p.id]}`).join(', ')}>
-      <svg className="rungs" viewBox="0 0 360 330" aria-hidden="true">
-        <defs>
-          <linearGradient id="rail" x1="0" x2="1"><stop offset="0" stopColor="#fff" /><stop offset=".55" stopColor="#E3E9F1" /><stop offset="1" stopColor="#9FACBD" /></linearGradient>
-          <linearGradient id="rung" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#AAB6C6" /></linearGradient>
-        </defs>
-        <path d="M128 326 245 326 330 340 200 344Z" fill="#000" opacity=".2" />
-        {rungs.map((i) => { const t = i / 8; const y = 30 + t * 268; const half = 38 + t * 10.5; return <rect key={i} x={180 - half} y={y} width={half * 2} height="9" rx="4" fill="url(#rung)" />; })}
-        <path d="M134.500 4h11L134 328h-14Z" fill="url(#rail)" /><path d="M214.500 4h11L240 328h-14Z" fill="url(#rail)" />
-      </svg>
-      {climbers.map((p, i) => <Climber key={p.id} player={p} side={i % 2 ? 'right' : 'left'} y={spots[p.id]} rating={ratings[p.id]} first={leader === p.id} small={climbers.length > 2} />)}
+      <Rungs />
+      {climbers.map((p, i) => <Climber key={p.id} player={p} side={i % 2 ? 'right' : 'left'} y={opened ? spots[p.id] : (TOP + BOTTOM) / 2} rating={ratings[p.id]} first={leader === p.id} small={climbers.length > 2} />)}
     </div>
   );
 }

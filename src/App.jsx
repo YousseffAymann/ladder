@@ -3,24 +3,39 @@ import { Navigate, NavLink, Outlet, Route, Routes, ScrollRestoration, useNavigat
 import { CircleDot, ListOrdered, PencilLine, Plus, Swords, Trophy } from 'lucide-react';
 import { useAuth } from './data/AuthContext.jsx';
 import { useLeague } from './data/LeagueContext.jsx';
-import { Button, CourtLines, Mark, Sheet, Tap } from './components/ui.jsx';
+import { Arrived, Button, CourtLines, LadderArt, Loading, Sheet, Tap } from './components/ui.jsx';
+import { whenOpened } from './lib/opening.js';
+import { later } from './lib/chunks.js';
 import { play } from './lib/feel.js';
 import { friendlyError } from './lib/people.js';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 
-const RecordPage = lazy(() => import('./pages/RecordPage.jsx'));
-const LivePage = lazy(() => import('./pages/LivePage.jsx'));
-const SessionsPage = lazy(() => import('./pages/SessionsPage.jsx'));
-const SessionPage = lazy(() => import('./pages/SessionPage.jsx'));
-const RivalryPage = lazy(() => import('./pages/RivalryPage.jsx'));
-const HonoursPage = lazy(() => import('./pages/HonoursPage.jsx'));
-const RecapPage = lazy(() => import('./pages/RecapPage.jsx'));
-const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
-const MembersPage = lazy(() => import('./pages/MembersPage.jsx'));
+const pages = {
+  RecordPage: () => import('./pages/RecordPage.jsx'),
+  LivePage: () => import('./pages/LivePage.jsx'),
+  SessionsPage: () => import('./pages/SessionsPage.jsx'),
+  SessionPage: () => import('./pages/SessionPage.jsx'),
+  RivalryPage: () => import('./pages/RivalryPage.jsx'),
+  HonoursPage: () => import('./pages/HonoursPage.jsx'),
+  RecapPage: () => import('./pages/RecapPage.jsx'),
+  ProfilePage: () => import('./pages/ProfilePage.jsx'),
+  MembersPage: () => import('./pages/MembersPage.jsx'),
+};
+const RecordPage = lazy(pages.RecordPage);
+const LivePage = lazy(pages.LivePage);
+const SessionsPage = lazy(pages.SessionsPage);
+const SessionPage = lazy(pages.SessionPage);
+const RivalryPage = lazy(pages.RivalryPage);
+const HonoursPage = lazy(pages.HonoursPage);
+const RecapPage = lazy(pages.RecapPage);
+const ProfilePage = lazy(pages.ProfilePage);
+const MembersPage = lazy(pages.MembersPage);
+// Fetch the other screens once the app is open, so a tab never waits on the signal.
+whenOpened(() => later(Object.values(pages)));
 
-const Loading = () => <div className="gate" role="status"><CourtLines /><span className="bouncer" /><span className="sr">Loading</span></div>;
-const Message = ({ title, children }) => <main className="gate"><CourtLines /><Mark style={{ width: 56, height: 56 }} /><h1 className="display" style={{ fontSize: '2.5rem' }}>{title}</h1>{children}</main>;
+const Fetching = () => <div className="fetching" role="status"><span className="tball"><i /></span><span className="sr">Loading</span></div>;
+const Message = ({ title, children }) => <main className="gate"><CourtLines /><LadderArt /><h1 className="display" style={{ fontSize: '2.5rem' }}>{title}</h1>{children}<Arrived /></main>;
 
 class Boundary extends Component {
   state = { error: null };
@@ -48,13 +63,14 @@ function Gate() {
 function Shell() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const { me, players } = useLeague();
+  const { me, players, live } = useLeague();
   const close = useCallback(() => setOpen(false), []);
   const go = (to) => { setOpen(false); navigate(to); };
   const tab = (to, Icon, label) => <Tap full><NavLink to={to} end={to === '/'}><Icon />{label}</NavLink></Tap>;
   return (
     <div className="shell">
-      <main><Suspense fallback={<div className="court" style={{ minHeight: '100dvh' }} />}><Outlet /></Suspense></main>
+      <main><Suspense fallback={<Fetching />}><Outlet /><Arrived /></Suspense></main>
+      {!live && <p className="catching" role="status"><span>Showing saved scores until your signal is back</span></p>}
       <nav className="nav" aria-label="Main">
         {tab('/', CircleDot, 'Ladder')}{tab('/sessions', ListOrdered, 'Sessions')}
         <span className="serve"><Tap kind="hit" quiet><button className="ball" aria-label="Add a session" onClick={() => { play.hit(0.9); setOpen(true); }}><Plus /></button></Tap></span>
@@ -70,7 +86,7 @@ function Shell() {
   );
 }
 
-const Bare = () => <div className="shell" style={{ paddingBottom: 40 }}><Suspense fallback={<div className="court" style={{ minHeight: '100dvh' }} />}><Outlet /></Suspense></div>;
+const Bare = () => <div className="shell" style={{ paddingBottom: 40 }}><Suspense fallback={<Fetching />}><Outlet /><Arrived /></Suspense></div>;
 function AdminOnly() { const { user } = useAuth(); return user.isAdmin ? <Outlet /> : <Navigate to="/" replace />; }
 
 export default function Root() {

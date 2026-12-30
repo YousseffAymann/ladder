@@ -6,25 +6,25 @@ import { registerSW } from 'virtual:pwa-register';
 import { AuthProvider } from './data/AuthContext.jsx';
 import { LeagueProvider } from './data/LeagueContext.jsx';
 import Root from './App.jsx';
-import { paintLastCourt } from './lib/useCourt.js';
+import { whenOpened } from './lib/opening.js';
 import './index.css';
 
-paintLastCourt();
-
-// Check for a new version whenever the app comes back to the front.
-registerSW({
+// Saving the app to the phone waits until it's open, so on a weak signal the two
+// don't fight over it. A new version never restarts the app in someone's hands:
+// it swaps in once they put the phone away, unless they left something half done.
+let outdated = false;
+const settled = () => !/^\/(live|record|recap)/.test(window.location.pathname) && !document.querySelector('[role="dialog"]')
+  && ![...document.querySelectorAll('input:not([type="checkbox"]), textarea')].some((el) => el.value && el.value !== el.defaultValue);
+whenOpened(() => registerSW({
   immediate: true,
+  onNeedReload() { outdated = true; },
   onRegisteredSW(_, reg) {
-    document.addEventListener('visibilitychange', () => { if (reg && navigator.onLine && document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { if (outdated && settled()) window.location.reload(); return; }
+      if (reg && navigator.onLine) reg.update().catch(() => {});
+    });
   },
-});
-// A page chunk from an older version may be gone after an update.
-window.addEventListener('vite:preloadError', (e) => {
-  if (Date.now() - Number(sessionStorage.getItem('ladder.reloaded') || 0) < 10000) return;
-  e.preventDefault();
-  sessionStorage.setItem('ladder.reloaded', String(Date.now()));
-  window.location.reload();
-});
+}));
 
 const router = createBrowserRouter([{ path: '*', element: <Root /> }]);
 

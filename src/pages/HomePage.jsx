@@ -14,6 +14,7 @@ import { whatItTakes } from '../lib/engine.js';
 import { count, day, friendlyError, longDay, signed } from '../lib/people.js';
 import { useCourt } from '../lib/useCourt.js';
 import { loadLive } from '../lib/store.js';
+import { useOpened } from '../lib/opening.js';
 
 const SEEN = 'ladder.seen';
 const readSeen = () => { try { return localStorage.getItem(SEEN); } catch { return null; } };
@@ -31,12 +32,13 @@ export default function HomePage() {
     return seen >= 0 ? seen + 1 : total;
   });
   const [follow, setFollow] = useState(true);
+  const opened = useOpened();
   const [moment, setMoment] = useState(null);
   const closeMoment = useCallback(() => setMoment(null), []);
   const celebrated = useRef(null);
   const latest = sessions[total - 1];
   useEffect(() => {
-    if (!follow || at >= total || moment) return undefined;
+    if (!opened || !follow || at >= total || moment) return undefined;
     const t = setTimeout(() => {
       // A score you sent was confirmed while you were away: celebrate, then climb.
       if (latest.p1 === me?.id && celebrated.current !== latest.id) {
@@ -45,7 +47,7 @@ export default function HomePage() {
       } else setAt(total);
     }, 700);
     return () => clearTimeout(t);
-  }, [follow, at, total, moment, latest, me]);
+  }, [opened, follow, at, total, moment, latest, me]);
   useEffect(() => {
     if (total && at === total) { try { localStorage.setItem(SEEN, sessions[total - 1].id); } catch { /* private mode */ } }
   }, [at, total, sessions]);

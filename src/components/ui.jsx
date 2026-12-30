@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { buzz, isIOS, play, feel } from '../lib/feel.js';
+import { cover, leaveArt, reveal } from '../lib/opening.js';
 
 // iOS only gives web pages a haptic when a finger lands on a native switch, so
 // on iPhone an invisible one sits over the control and passes the tap along.
@@ -160,6 +161,34 @@ export function Mark(props) {
     </svg>
   );
 }
+
+// index.html draws this same ladder for the opening, so keep the two alike.
+export function Rungs() {
+  const id = useId();
+  return (
+    <svg className="rungs" viewBox="0 0 360 330" aria-hidden="true">
+      <defs>
+        <linearGradient id={`${id}a`} x1="0" x2="1"><stop offset="0" stopColor="#fff" /><stop offset=".55" stopColor="#E3E9F1" /><stop offset="1" stopColor="#9FACBD" /></linearGradient>
+        <linearGradient id={`${id}b`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#AAB6C6" /></linearGradient>
+      </defs>
+      <path d="M128 326 245 326 330 340 200 344Z" opacity=".2" />
+      {Array.from({ length: 9 }, (_, i) => { const half = 38 + i * 1.3125; return <rect key={i} x={180 - half} y={30 + i * 33.5} width={half * 2} height="9" rx="4" fill={`url(#${id}b)`} />; })}
+      <path d="M134.500 4h11L134 328h-14ZM214.500 4h11L240 328h-14Z" fill={`url(#${id}a)`} />
+    </svg>
+  );
+}
+
+// The ladder with the ball on top. The opening lands on it, and leaves from it.
+export function LadderArt() {
+  const box = useRef(null);
+  useLayoutEffect(() => { const el = box.current; return () => leaveArt(el); }, []);
+  return <span className="art" ref={box} aria-hidden="true"><span><Rungs /><span className="tball"><i /></span></span></span>;
+}
+
+// The opening stays up while Loading is shown. Arrived sits beside a screen's
+// content, so it only hands over once that content is really there.
+export function Loading() { useLayoutEffect(cover, []); return <div className="gate" role="status"><span className="sr">Loading</span></div>; }
+export function Arrived() { useEffect(() => { reveal(); }, []); return null; }
 
 export function CourtLines() {
   return (
