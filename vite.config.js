@@ -29,7 +29,8 @@ export default defineConfig({
           { name: 'Enter a score', url: '/record' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], cleanupOutdatedCaches: true },
+      // A new cacheId makes every phone fetch a clean copy of all files.
+      workbox: { cacheId: 'ladder-2', globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], cleanupOutdatedCaches: true },
     }),
   ],
   build: {
